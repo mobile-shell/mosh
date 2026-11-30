@@ -166,6 +166,14 @@ $ sudo dnf install automake protobuf-compiler protobuf-devel libutempter-devel \
     perl-diagnostics
 ```
 
+SLES and openSUSE:
+
+```
+$ sudo zypper install -t pattern devel_basis
+$ sudo zypper install autoconf automake pkg-config gcc-c++ protobuf-devel \
+    ncurses-devel libopenssl-devel bash-completion tmux
+```
+
 MacOS:
 
 ```
