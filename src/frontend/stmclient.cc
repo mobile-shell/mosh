@@ -58,6 +58,7 @@
 #include "src/util/locale_utils.h"
 #include "src/util/pty_compat.h"
 #include "src/util/select.h"
+#include "src/util/swprintf.h"
 #include "src/util/swrite.h"
 #include "src/util/timestamp.h"
 #include "stmclient.h"
@@ -197,7 +198,7 @@ void STMClient::init( void )
     overlays.get_notification_engine().set_escape_key_string( tmp );
   }
   wchar_t tmp[128];
-  swprintf( tmp, 128, L"Nothing received from server on UDP port %s.", port.c_str() );
+  swprintf_terminated( tmp, 128, L"Nothing received from server on UDP port %s.", port.c_str() );
   connecting_notification = std::wstring( tmp );
 }
 
@@ -574,7 +575,7 @@ bool STMClient::main( void )
         throw;
       } else {
         wchar_t tmp[128];
-        swprintf( tmp, 128, L"Crypto exception: %s", e.what() );
+        swprintf_terminated( tmp, 128, L"Crypto exception: %s", e.what() );
         overlays.get_notification_engine().set_notification_string( std::wstring( tmp ) );
       }
     }
