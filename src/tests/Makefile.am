@@ -22,6 +22,7 @@ displaytests = \
 	emulation-attributes-truecolor.test \
 	emulation-attributes-bce.test \
 	emulation-attributes-osc8.test \
+	emulation-attributes-osc8resize.test \
 	emulation-back-tab.test \
 	emulation-cursor-motion.test \
 	emulation-multiline-scroll.test \
