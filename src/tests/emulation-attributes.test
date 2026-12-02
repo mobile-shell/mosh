@@ -46,7 +46,16 @@ fi
 
 # Top-level wrapper.
 if [ $# -eq 0 ]; then
-    e2e-test "$0" baseline direct verify
+    case $(basename "$0") in
+	# This one resizes the window itself, and the content of the
+	# captures legitimately differs afterwards, so there is no
+	# direct run to compare against: what it checks is
+	# mosh-server's round-trip verification.
+	emulation-attributes-osc8resize.test)
+	    e2e-test "$0" baseline;;
+	*)
+	    e2e-test "$0" baseline direct verify;;
+    esac
     exit
 fi
 
@@ -153,6 +162,21 @@ baseline()
             printf '\033]8;id=foo;http://example.com\033\133link\033]8;;\033\133\n'
             printf '\033]8;foo=bar:bar=baz;http://example.com\033\133link\033]8;;\033\133\n'
             printf "\e]8;;vscode://file/home/achin/test:1:1\e\x5c\e[0m\e[35mtest\e[0m\e]8;;\e\x5c:\e[0m\e[1m\e[31mtest\e[0m\n"
+            ;;
+        # A hyperlink the host leaves open must not end up on cells
+        # that the full-redraw path in Display::new_frame() repaints,
+        # since SGR 0 does not end a hyperlink.  Resizing the window
+        # takes that path, and mosh-server's round-trip verification
+        # then notices the stray hyperlinks on "plain".
+        osc8resize)
+            printf 'plain\n'
+            printf '\033]8;;http://example.com\033\134link'
+            sleep 1
+            # Shrink our pane by splitting the window, then restore it.
+            tmux split-window -v
+            sleep 1
+            tmux kill-pane
+            sleep 1
             ;;
 	*)
 	    fail "unknown test name %s\n" "$1"
