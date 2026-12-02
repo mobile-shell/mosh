@@ -37,6 +37,7 @@
 #include "src/network/transportsender.h"
 #include "src/terminal/parser.h"
 #include "src/terminal/terminalframebuffer.h"
+#include "src/util/swprintf.h"
 
 #include <climits>
 #include <vector>
@@ -192,11 +193,7 @@ public:
   void set_network_error( const std::string& s )
   {
     wchar_t tmp[128];
-    /* swprintf() returns a negative value and does not NUL-terminate tmp when
-       s does not fit; the counterparty can make it that long. */
-    if ( swprintf( tmp, 128, L"%s", s.c_str() ) < 0 ) {
-      tmp[0] = L'\0';
-    }
+    swprintf_terminated( tmp, 128, L"%s", s.c_str() );
 
     message = tmp;
     message_is_network_error = true;
