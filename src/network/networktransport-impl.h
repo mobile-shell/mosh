@@ -108,6 +108,12 @@ void Transport<MyState, RemoteState>::recv( void )
       return; /* this is security-sensitive and part of how we enforce idempotency */
     }
 
+    /* Copy the reference state out before anything can discard it.  The
+       counterparty picks throwaway_num and old_num independently, so a
+       throwaway_num past old_num makes process_throwaway_until() erase the
+       state reference_state points at. */
+    TimestampedState<RemoteState> new_state = *reference_state;
+
     /* Do not accept state if our queue is full */
     /* This is better than dropping states from the middle of the
        queue (as sender does), because we don't want to ACK a state
@@ -132,7 +138,6 @@ void Transport<MyState, RemoteState>::recv( void )
     }
 
     /* apply diff to reference state */
-    TimestampedState<RemoteState> new_state = *reference_state;
     new_state.timestamp = timestamp();
     new_state.num = inst.new_num();
 
