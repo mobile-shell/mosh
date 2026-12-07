@@ -3,6 +3,7 @@
 /ocb-aes
 /encrypt-decrypt
 /nonce-incr
+/transport-throwaway
 /inpty
 /is-utf8-locale
 /*.d/
