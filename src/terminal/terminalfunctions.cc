@@ -410,7 +410,20 @@ static void Ctrl_BEL( Framebuffer* fb, Dispatcher* dispatch __attribute( ( unuse
   fb->ring_bell();
 }
 
-static Function func_Ctrl_BEL( CONTROL, "\x07", Ctrl_BEL );
+/* ringing the bell does not move the cursor, so it preserves wrap state */
+static Function func_Ctrl_BEL( CONTROL, "\x07", Ctrl_BEL, false );
+
+/* string terminator -- ends an OSC (or other control) string */
+static void Ctrl_ST( Framebuffer* fb __attribute( ( unused ) ), Dispatcher* dispatch __attribute( ( unused ) ) )
+{}
+
+/* ST does not move the cursor, so it has to preserve the deferred-wrap
+   state.  The 8-bit form (0x9C) is consumed by the parser and never gets
+   here; the 7-bit form (ESC backslash) arrives as a C1 control, and
+   without this registration it is dispatched as an unknown function,
+   which clears the deferred wrap.  A character printed right after an OSC
+   sequence then overwrites the last column instead of wrapping. */
+static Function func_Ctrl_ST( CONTROL, "\x9c", Ctrl_ST, false );
 
 /* select graphics rendition -- e.g., bold, blinking, etc. */
 static void CSI_SGR( Framebuffer* fb, Dispatcher* dispatch )

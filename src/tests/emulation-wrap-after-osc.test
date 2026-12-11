@@ -1,0 +1,67 @@
+#!/bin/sh
+
+#
+# This is a regression test for a bug where a control function that
+# does not move the cursor cleared the deferred-wrap state: after a row
+# had been filled to the last column, a string terminator (ESC \, which
+# ends an OSC sequence) or a bell made the next character overwrite the
+# last column instead of wrapping to the next line.  mosh emits OSC 8
+# in exactly that position itself, when a wrapped row's continuation
+# cell carries a hyperlink, so the client's framebuffer diverged from
+# the server's as well.
+#
+
+# shellcheck source=e2e-test-subrs
+. "$(dirname "$0")/e2e-test-subrs"
+PATH=$PATH:.:$srcdir
+# Need 3.4 for OSC 8 support
+if ! tmux_check 3 4; then
+    printf "tmux does not support OSC 8 hyperlinks\n" >&2
+    exit 77
+fi
+
+# Top-level wrapper.
+if [ $# -eq 0 ]; then
+    e2e-test "$0" baseline direct verify
+    exit
+fi
+
+# OK, we have arguments, we're one of the test hooks.
+if [ $# -ne 1 ]; then
+    fail "bad arguments %s\n" "$@"
+fi
+
+baseline()
+{
+    printf '\033[H\033[J'
+
+    for row in $(seq 1 3); do
+	# Fill the row to the 80th column, then open a hyperlink.  The
+	# first linked character has to wrap to the next line, which
+	# also leaves mosh with a wrapped row whose continuation cell
+	# carries a hyperlink.
+	printf '01234567890123456789012345678901234567890123456789012345678901234567890123456789'
+	printf '\033]8;;http://example.com/\033\134link\033]8;;\033\134\n'
+	sleepf
+	# Same thing with a bell, which does not move the cursor either.
+	printf '01234567890123456789012345678901234567890123456789012345678901234567890123456789'
+	printf '\007wrapped\n'
+	sleepf
+	# Wrap first and only then put a hyperlink on the cell the row
+	# wrapped into, in a single frame, so that mosh itself has to
+	# emit OSC 8 between the last cell of the wrapped row and that
+	# cell.  Its own diff then has to survive the round trip.
+	printf '01234567890123456789012345678901234567890123456789012345678901234567890123456789Z'
+	printf '\r\033]8;;http://example.com/\033\134linked\033]8;;\033\134\n'
+	sleepf
+    done
+
+    printf '\033[mend\n'
+}
+
+case $1 in
+    baseline|direct)
+	baseline;;
+    *)
+	fail "unknown test argument %s\n" "$1";;
+esac
