@@ -1019,9 +1019,18 @@ static bool motd_hushed( void )
 }
 
 #ifdef HAVE_UTMPX_H
-static bool device_exists( const char* ut_line )
+/* The utmpx character arrays are fixed-size fields, NUL-terminated only when the
+   value is shorter than the field, so every read has to be bounded by the field. */
+template<size_t N>
+static std::string utmpx_field( const char ( &field )[N] )
 {
-  std::string device_name = std::string( "/dev/" ) + std::string( ut_line );
+  const char* const nul = static_cast<const char*>( memchr( field, '\0', N ) );
+  return std::string( field, nul ? static_cast<size_t>( nul - field ) : N );
+}
+
+static bool device_exists( const std::string& ut_line )
+{
+  std::string device_name = std::string( "/dev/" ) + ut_line;
   struct stat buf;
   return 0 == lstat( device_name.c_str(), &buf );
 }
@@ -1044,11 +1053,11 @@ static void warn_unattached( const std::string& ignore_entry )
   std::vector<std::string> unattached_mosh_servers;
 
   while ( struct utmpx* entry = getutxent() ) {
-    if ( ( entry->ut_type == USER_PROCESS ) && ( username == std::string( entry->ut_user ) ) ) {
+    if ( ( entry->ut_type == USER_PROCESS ) && ( username == utmpx_field( entry->ut_user ) ) ) {
       /* does line show unattached mosh session */
-      std::string text( entry->ut_host );
+      std::string text( utmpx_field( entry->ut_host ) );
       if ( ( text.size() >= 5 ) && ( text.substr( 0, 5 ) == "mosh " ) && ( text[text.size() - 1] == ']' )
-           && ( text != ignore_entry ) && device_exists( entry->ut_line ) ) {
+           && ( text != ignore_entry ) && device_exists( utmpx_field( entry->ut_line ) ) ) {
         unattached_mosh_servers.push_back( text );
       }
     }
