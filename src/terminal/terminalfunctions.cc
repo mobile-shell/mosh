@@ -623,6 +623,23 @@ static void OSC_8( const std::string& OSC_string, Framebuffer* fb )
   fb->ds.set_hyperlink( Hyperlink( OSC_string.substr( 2, second_semicolon - 2 ), std::move( url ) ) );
 }
 
+/* The data field of an OSC 52 clipboard sequence is base64-encoded selection
+   contents.  A data field of "?" is instead xterm's request to *report* the
+   selection: the terminal answers on its input stream, and mosh-client relays
+   what it reads there to the host as user input, so a host that emits
+   "\033]52;c;?\007" gets back the local selection.  Relay nothing but a
+   well-formed write. */
+static bool is_base64_clipboard( const Framebuffer::title_type& data )
+{
+  for ( wchar_t c : data ) {
+    if ( !( ( c >= L'A' && c <= L'Z' ) || ( c >= L'a' && c <= L'z' ) || ( c >= L'0' && c <= L'9' ) || c == L'+'
+            || c == L'/' || c == L'=' ) ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /* xterm uses an Operating System Command to set the window title */
 void Dispatcher::OSC_dispatch( const Parser::OSC_End* act __attribute( ( unused ) ), Framebuffer* fb )
 {
@@ -630,7 +647,9 @@ void Dispatcher::OSC_dispatch( const Parser::OSC_End* act __attribute( ( unused 
   if ( OSC_string.size() >= 5 && OSC_string[0] == L'5' && OSC_string[1] == L'2' && OSC_string[2] == L';'
        && OSC_string[3] == L'c' && OSC_string[4] == L';' ) {
     Terminal::Framebuffer::title_type clipboard( OSC_string.begin() + 5, OSC_string.end() );
-    fb->set_clipboard( clipboard );
+    if ( is_base64_clipboard( clipboard ) ) {
+      fb->set_clipboard( clipboard );
+    }
     /* handle osc terminal title sequence */
   } else if ( OSC_string.size() >= 1 ) {
     long cmd_num = -1;
