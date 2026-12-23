@@ -72,15 +72,22 @@ DrawState::DrawState( int s_width, int s_height )
   reinitialize_tabs( 0 );
 }
 
+/* A dimension reaches us from TIOCGWINSZ and from the counterparty's resize
+   instruction, and neither one is guaranteed to be positive. A width of zero
+   leaves every Row with no cells, and then Row::get_wrap() and Row::set_wrap()
+   have no last cell to work on. */
+static int clamp_dimension( int size )
+{
+  return size < 1 ? 1 : size;
+}
+
 Framebuffer::Framebuffer( int s_width, int s_height )
   : rows(), icon_name(), window_title(), clipboard(), bell_count( 0 ), title_initialized( false ),
-    ds( s_width, s_height )
+    ds( clamp_dimension( s_width ), clamp_dimension( s_height ) )
 {
-  assert( s_height > 0 );
-  assert( s_width > 0 );
-  const size_t w = s_width;
+  const size_t w = ds.get_width();
   const color_type c = 0;
-  rows = rows_type( s_height, row_pointer( std::make_shared<Row>( w, c ) ) );
+  rows = rows_type( ds.get_height(), row_pointer( std::make_shared<Row>( w, c ) ) );
 }
 
 Framebuffer::Framebuffer( const Framebuffer& other )
@@ -405,8 +412,8 @@ void Framebuffer::soft_reset( void )
 
 void Framebuffer::resize( int s_width, int s_height )
 {
-  assert( s_width > 0 );
-  assert( s_height > 0 );
+  s_width = clamp_dimension( s_width );
+  s_height = clamp_dimension( s_height );
 
   int oldheight = ds.get_height();
   int oldwidth = ds.get_width();
