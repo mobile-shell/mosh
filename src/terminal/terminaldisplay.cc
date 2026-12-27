@@ -334,6 +334,7 @@ bool Display::put_row( bool initialized,
   const Row& row = *f.get_row( frame_y );
   const Row::cells_type& cells = row.cells;
   const Row::cells_type& old_cells = old_row.cells;
+  const int row_width = f.ds.get_width();
 
   /* If we're forced to write the first column because of wrap, go ahead and do so. */
   if ( wrap ) {
@@ -347,11 +348,11 @@ bool Display::put_row( bool initialized,
 
   /* If rows are the same object, we don't need to do anything at all. */
   if ( initialized && &row == &old_row ) {
+    frame.forget_autowrap_column( row_width );
     return false;
   }
 
   const bool wrap_this = row.get_wrap();
-  const int row_width = f.ds.get_width();
   int clear_count = 0;
   bool wrote_last_cell = false;
   Renditions blank_renditions = initial_rendition();
@@ -450,6 +451,7 @@ bool Display::put_row( bool initialized,
   }
 
   if ( !( wrote_last_cell && ( frame_y < f.ds.get_height() - 1 ) ) ) {
+    frame.forget_autowrap_column( row_width );
     return false;
   }
   /* To hint that a word-select should group the end of one line
@@ -479,6 +481,19 @@ FrameState::FrameState( const Framebuffer& s_last )
 {
   /* Preallocate for better performance.  Make a guess-- doesn't matter for correctness */
   str.reserve( last_frame.ds.get_width() * last_frame.ds.get_height() * 4 );
+}
+
+/* Writing through the end of a row leaves the output terminal in the
+   autowrap column, a position our own emulator never holds: it snaps the
+   cursor to the last real column and arms the deferred wrap instead.  A
+   relative move from there would therefore land one column too far left
+   when the diff is applied to our own emulator, so forget the column and
+   let the next move position the cursor explicitly. */
+void FrameState::forget_autowrap_column( int row_width )
+{
+  if ( cursor_x >= row_width ) {
+    cursor_x = -1;
+  }
 }
 
 void FrameState::append_silent_move( int y, int x )
