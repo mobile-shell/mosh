@@ -361,14 +361,22 @@ uint64_t Row::get_gen() const
 
 void Row::insert_cell( int col, color_type background_color )
 {
+  /* the row's wrap flag lives in the last cell, so take it out of the way
+     of the shift and put it back on whichever cell ends up last */
+  const bool wrapped = get_wrap();
+  set_wrap( false );
   cells.insert( cells.begin() + col, Cell( background_color ) );
   cells.pop_back();
+  set_wrap( wrapped );
 }
 
 void Row::delete_cell( int col, color_type background_color )
 {
+  const bool wrapped = get_wrap();
+  set_wrap( false );
   cells.push_back( Cell( background_color ) );
   cells.erase( cells.begin() + col );
+  set_wrap( wrapped );
 }
 
 void Framebuffer::insert_cell( int row, int col )
